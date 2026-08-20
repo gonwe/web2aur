@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=__NAME__
+GenericName=Web App
+Comment=Unofficial __NAME__ desktop wrapper (Tauri)
+Exec=__BINNAME__
+Icon=__BINNAME__
+Terminal=false
+Type=Application
+Categories=Network;Chat;ArtificialIntelligence;
+Keywords=__NAME__;webapp;tauri;
+StartupWMClass=__BINNAME__.bin

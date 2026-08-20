@@ -34,18 +34,20 @@
 
 | 参数 | 说明 |
 |------|------|
-| `--icon PATH` | 应用图标 PNG（缺省生成首字母占位图标） |
+| `--icon PATH` | 应用图标 PNG；`--icon auto` 自动从网站抓 favicon（缺省生成首字母占位图标） |
 | `--paste` | 启用剪贴板图片粘贴支持（WebKitGTK 修复） |
 | `--hide-text TEXT` | 隐藏网页上文本完全等于该值的按钮（如 `"下载豆包电脑版"`） |
 | `--maintainer STR` | AUR 维护者（默认从 git config 读取） |
+| `--slug STR` | pkgname/目录名 slug（默认由 `--name` 转换；中文名需手动指定） |
+| `--version VER` | 初始版本号，semver 格式（默认 `0.1.0`） |
 | `--out DIR` | 输出目录（默认 `./dist`） |
 
 ### 示例
 
 ```bash
-# 豆包（带图片粘贴 + 隐藏下载按钮）
-./generate.sh --name 豆包 --url https://www.doubao.com/chat/ \
-    --paste --hide-text "下载豆包电脑版" --icon ~/doubao_avatar.png
+# 豆包（带图片粘贴 + 隐藏下载按钮 + 自动抓 favicon）
+./generate.sh --name 豆包 --slug doubao --url https://www.doubao.com/chat/ \
+    --paste --hide-text "下载豆包电脑版" --icon auto
 
 # 简单封装任意网站
 ./generate.sh --name MyTool --url https://example.com
@@ -63,15 +65,38 @@ dist/<slug>/
 │   ├── icons/              # 32/128/128@2x/ico/icns
 │   └── src/main.rs         # 窗口 + INIT_SCRIPT（字体/隐藏/粘贴）
 ├── dist/index.html         # Tauri build 所需的空前端
+├── .github/workflows/release.yml  # CI：tag 触发自动构建+Release+AUR
 ├── <bin>.sh                # 启动脚本（Wayland 兼容 + 字体优化）
 ├── <pkg>.desktop           # 桌面入口
 ├── PKGBUILD                # AUR 包配置
 ├── .SRCINFO                # AUR 元数据
-├── release.sh              # 打包发布辅助脚本
+├── release.sh              # 手动打包发布辅助脚本
 └── README.md               # 非官方 Disclaimer 版说明
 ```
 
 ## 发布流程
+
+### 方式 A：全自动 CI（推荐）
+
+生成的项目内置 GitHub Actions。推送 tag 后自动完成：构建 Linux 二进制 → 打包 → 创建 GitHub Release → 推送 AUR。
+
+```bash
+cd dist/<slug>
+git init && git add -A && git commit -m init
+# 创建 GitHub 仓库并推送
+git remote add origin git@github.com:<user>/<repo>.git
+git push -u origin main
+
+# 配置 Secret：仓库 Settings → Secrets → AUR_SSH_KEY
+# （AUR 账号的 SSH 私钥，公钥添加到 https://aur.archlinux.org 账户）
+
+# 发布
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+> 注意：AUR job 只在 `github.repository_owner` 匹配维护者时运行，fork 不会误推 AUR。
+
+### 方式 B：手动
 
 ```bash
 # 1. 本地构建
@@ -89,6 +114,12 @@ cp ../dist/<slug>/PKGBUILD .
 cp ../dist/<slug>/.SRCINFO .
 makepkg --printsrcinfo > .SRCINFO
 git add -A && git commit -m "v0.1.0" && git push
+```
+
+## 测试
+
+```bash
+./tests/test_generate.sh   # 38 项集成测试：参数校验、生成结构、paste 注入、CI 产物等
 ```
 
 ## 依赖

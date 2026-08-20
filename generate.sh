@@ -9,11 +9,12 @@
 #   --url URL          要封装的网站 URL（如 https://www.doubao.com/chat/）
 #
 # 可选:
-#   --icon PATH        应用图标（PNG），缺省用占位图标
+#   --icon PATH        应用图标（PNG），--icon auto 从网站 favicon 抓取，缺省用占位图标
 #   --paste            启用剪贴板图片粘贴支持（WebKitGTK 修复）
 #   --hide-text TEXT   隐藏网页上文本完全等于该值的按钮（如 "下载豆包电脑版"）
 #   --maintainer STR   AUR 维护者（默认从 git config 读取）
 #   --slug STR         pkgname/目录名 slug（默认由 --name 转换；中文名需手动指定）
+#   --version VER      初始版本号（默认 0.1.0）
 #   --out DIR          输出目录（默认 ./dist）
 #   --help             显示帮助
 #
@@ -39,6 +40,7 @@ HIDE_TEXT=""
 MAINTAINER="$(git config user.name 2>/dev/null || true) <$(git config user.email 2>/dev/null || true)>"
 OUT_DIR="./dist"
 SLUG_ARG=""
+VERSION="0.1.0"
 
 usage() {
     sed -n '2,32p' "$0" | sed 's/^# \{0,1\}//'
@@ -54,6 +56,7 @@ while [[ $# -gt 0 ]]; do
         --hide-text) HIDE_TEXT="$2"; shift 2 ;;
         --maintainer) MAINTAINER="$2"; shift 2 ;;
         --slug) SLUG_ARG="$2"; shift 2 ;;
+        --version) VERSION="$2"; shift 2 ;;
         --out) OUT_DIR="$2"; shift 2 ;;
         --help|-h) usage ;;
         *) echo "未知参数: $1"; usage ;;
@@ -63,6 +66,16 @@ done
 if [[ -z "$NAME" || -z "$URL" ]]; then
     echo "错误: --name 和 --url 必填"
     usage
+fi
+
+# ---- 参数校验 ----
+if [[ ! "$URL" =~ ^https?://[^/[:space:]]+ ]]; then
+    echo "错误: --url 必须是 http(s) URL: $URL"
+    exit 1
+fi
+if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "错误: --version 必须是 semver 格式（如 0.1.0）: $VERSION"
+    exit 1
 fi
 
 # ---- 变量派生 ----
@@ -87,12 +100,11 @@ fi
 IDENTIFIER="com.${SLUG}.desktop"
 PKGNAME="${SLUG}-desktop-bin"
 BINNAME="${SLUG}-desktop"
-VERSION="0.1.0"
 
 # URL 域名（capability remote 白名单用）
 DOMAIN="$(echo "$URL" | sed -E 's#^https?://([^/]+).*#\1#')"
 
-echo "==> 生成: ${NAME} (${SLUG})"
+echo "==> 生成: ${NAME} (${SLUG}) v${VERSION}"
 echo "    URL:       ${URL}"
 echo "    pkgname:   ${PKGNAME}"
 echo "    identifier:${IDENTIFIER}"
@@ -100,6 +112,12 @@ echo "    domain:    ${DOMAIN}"
 
 TEMPLATE_DIR="$(cd "$(dirname "$0")" && pwd)/templates"
 OUT="${OUT_DIR}/${SLUG}"
+
+# 幂等: 已存在则清空重建（避免残留旧版本文件）
+if [[ -d "$OUT" ]]; then
+    echo "警告: $OUT 已存在，正在清空重建"
+    rm -rf "$OUT"
+fi
 mkdir -p "$OUT"/src-tauri/{src,capabilities,icons}
 
 # ---- 1. Cargo.toml ----
@@ -322,8 +340,33 @@ cat > "$OUT/dist/index.html" << 'EOF'
 EOF
 
 # ---- 7. 图标 ----
-if [[ -n "$ICON" && -f "$ICON" ]]; then
-    python3 "$TEMPLATE_DIR/../icons.py" --icon "$ICON" --out "$OUT/src-tauri/icons"
+# 优先级: --icon PATH > --icon auto (favicon) > 首字母占位
+ICON_SRC=""
+if [[ -n "$ICON" && "$ICON" != "auto" ]]; then
+    if [[ ! -f "$ICON" ]]; then
+        echo "错误: 图标文件不存在: $ICON"
+        exit 1
+    fi
+    ICON_SRC="$ICON"
+elif [[ "$ICON" == "auto" ]]; then
+    echo "==> 尝试从 ${DOMAIN} 抓取 favicon..."
+    FAVICON="/tmp/tauri-scaffold-favicon-${SLUG}.png"
+    # 依次尝试常见 favicon 位置
+    for cand in "https://${DOMAIN}/favicon.ico" "https://${DOMAIN}/favicon.png" "${URL%/}/favicon.ico"; do
+        if curl -sL --max-time 10 -o "$FAVICON" "$cand" 2>/dev/null && \
+           file "$FAVICON" | grep -qi 'image'; then
+            ICON_SRC="$FAVICON"
+            echo "    favicon: $cand"
+            break
+        fi
+    done
+    if [[ -z "$ICON_SRC" ]]; then
+        echo "警告: 未找到 favicon，使用占位图标"
+    fi
+fi
+
+if [[ -n "$ICON_SRC" ]]; then
+    python3 "$TEMPLATE_DIR/../icons.py" --icon "$ICON_SRC" --out "$OUT/src-tauri/icons"
 else
     python3 "$TEMPLATE_DIR/../icons.py" --letter "$(echo "$NAME" | head -c1)" --out "$OUT/src-tauri/icons"
 fi
@@ -398,7 +441,31 @@ open(sys.argv[2], "w").write(src)
 PYEOF
 chmod +x "$OUT/release.sh"
 
-# ---- 13. README ----
+# ---- 13. GitHub Actions（tag 推送 → 自动构建 + Release + AUR） ----
+# GH_USER 用于 AUR job 的 fork 保护；缺省从 git remote 推断
+GH_USER=""
+if [[ -z "$GH_USER" ]]; then
+    GH_USER="$(git config user.name 2>/dev/null || echo 'owner')"
+fi
+mkdir -p "$OUT/.github/workflows"
+python3 - "$TEMPLATE_DIR/release.yml.in" "$OUT/.github/workflows/release.yml" \
+    "$PKGNAME" "$BINNAME" "$GH_USER" << 'PYEOF'
+import sys
+src = open(sys.argv[1]).read()
+pkgname, binname, gh_user = sys.argv[3], sys.argv[4], sys.argv[5]
+src = (src.replace("__PKGNAME__", pkgname)
+          .replace("__BINNAME__", binname)
+          .replace("__GH_USER__", gh_user))
+open(sys.argv[2], "w").write(src)
+PYEOF
+
+# 生成项目的 .gitignore
+cat > "$OUT/.gitignore" << 'EOF'
+/src-tauri/target/
+/dist/
+EOF
+
+# ---- 14. README ----
 python3 - "$TEMPLATE_DIR/README.md.in" "$OUT/README.md" \
     "$NAME" "$URL" "$PKGNAME" "$DOMAIN" << 'PYEOF'
 import sys
@@ -415,6 +482,13 @@ echo ""
 echo "==> 完成！生成于 $OUT"
 echo ""
 echo "下一步:"
-echo "  1. cd $OUT && cargo tauri build --bundles deb   # 本地构建"
-echo "  2. ./release.sh <github-user> <repo>            # 打包并发布到 GitHub Releases"
-echo "  3. cd <aur-repo> && makepkg --printsrcinfo > .SRCINFO && git push  # 推送 AUR"
+echo "  方式 A（推荐，全自动 CI）:"
+echo "    1. cd $OUT && git init && git add -A && git commit -m init"
+echo "    2. 创建 GitHub 仓库并推送（含 tag v${VERSION}）"
+echo "    3. 在仓库 Settings → Secrets 配置 AUR_SSH_KEY（AUR SSH 私钥）"
+echo "    4. git tag v${VERSION} && git push origin v${VERSION}  # 自动构建+发布+AUR"
+echo ""
+echo "  方式 B（手动）:"
+echo "    1. cd $OUT && cargo tauri build --bundles deb   # 本地构建"
+echo "    2. ./release.sh <github-user> <repo>            # 打包并发布 GitHub Release"
+echo "    3. 推送 AUR（复制 PKGBUILD/.SRCINFO 到 AUR 仓库）"

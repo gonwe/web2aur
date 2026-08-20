@@ -351,16 +351,61 @@ if [[ -n "$ICON" && "$ICON" != "auto" ]]; then
 elif [[ "$ICON" == "auto" ]]; then
     echo "==> 尝试从 ${DOMAIN} 抓取 favicon..."
     FAVICON="/tmp/tauri-scaffold-favicon-${SLUG}.png"
-    # 依次尝试常见 favicon 位置
-    for cand in "https://${DOMAIN}/favicon.ico" "https://${DOMAIN}/favicon.png" "${URL%/}/favicon.ico"; do
-        if curl -sL --max-time 10 -o "$FAVICON" "$cand" 2>/dev/null && \
-           file "$FAVICON" | grep -qi 'image'; then
-            ICON_SRC="$FAVICON"
-            echo "    favicon: $cand"
-            break
-        fi
-    done
-    if [[ -z "$ICON_SRC" ]]; then
+    # 带 UA 的通用抓取: 解析页面 <link rel=icon> → 回退标准路径 → Google 服务
+    # 注意: python 退出码非 0 时 set -e 会终止脚本，必须用 if 包裹
+    if python3 - "$URL" "$DOMAIN" "$FAVICON" << 'PYEOF'
+import re, sys, urllib.request, os
+
+url, domain, out = sys.argv[1], sys.argv[2], sys.argv[3]
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36"}
+
+def fetch(u, binary=True):
+    try:
+        req = urllib.request.Request(u, headers=UA)
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.read()
+    except Exception:
+        return None
+
+def looks_image(data):
+    if not data: return False
+    return data[:8] == b"\x89PNG\r\n\x1a\n" or data[:4] in (b"\x00\x00\x01\x00", b"RIFF") or b"image" in data[:40]
+
+candidates = []
+
+# 1. 页面 HTML 里的 <link rel="icon"> / "apple-touch-icon">
+html = fetch(url, binary=False)
+if html:
+    text = html.decode("utf-8", "ignore")
+    for m in re.finditer(r'<link[^>]+(?:rel|href)="([^"]+)"[^>]*(?:rel|href)="([^"]+)"', text, re.I):
+        href, rel = m.group(1), m.group(2)
+        if "icon" in rel.lower() and href.lower().startswith(("http", "/")):
+            candidates.append(href if href.startswith("http") else f"https://{domain}{href}")
+    for m in re.finditer(r'<link[^>]+href="([^"]+)"[^>]*rel="([^"]*icon[^"]*)"', text, re.I):
+        href = m.group(1)
+        if href.lower().startswith(("http", "/")):
+            candidates.append(href if href.startswith("http") else f"https://{domain}{href}")
+
+# 2. 标准路径回退
+candidates += [f"https://{domain}/favicon.ico", f"https://{domain}/favicon.png", f"https://{domain}/apple-touch-icon.png"]
+
+# 3. Google favicon 服务（目标站被 CDN/Cloudflare 拦截时仍可用）
+candidates += [f"https://www.google.com/s2/favicons?domain={domain}&sz=128"]
+
+seen = set()
+for cand in candidates:
+    if cand in seen: continue
+    seen.add(cand)
+    data = fetch(cand)
+    if looks_image(data):
+        open(out, "wb").write(data)
+        print(f"    favicon: {cand}")
+        sys.exit(0)
+sys.exit(1)
+PYEOF
+    then
+        ICON_SRC="$FAVICON"
+    else
         echo "警告: 未找到 favicon，使用占位图标"
     fi
 fi

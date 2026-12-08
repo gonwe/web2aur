@@ -41,3 +41,16 @@ jobs:
           if bash generate.sh --name Sample --url http://example.com --paste --out "$out"; then exit 1; fi
           if bash generate.sh --name; then exit 1; fi
           if bash generate.sh --name Sample --url https://example.com --slug '!!!' --out "$out"; then exit 1; fi
+      - name: Verify maintained wrapper presets
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$(mktemp -d)"
+          trap 'rm -rf -- "$out"' EXIT
+          bash examples/generate-wrapper.sh chatgpt --out "$out"
+          bash examples/generate-wrapper.sh doubao --out "$out"
+          grep -q '^pkgname=chatgpt-webapp-desktop-bin$' "$out/chatgpt-webapp/PKGBUILD"
+          grep -q '^pkgname=doubao-desktop-bin$' "$out/doubao/PKGBUILD"
+          grep -Fq 'https://chatgpt.com/*' "$out/chatgpt-webapp/src-tauri/capabilities/default.json"
+          grep -Fq 'https://www.doubao.com/*' "$out/doubao/src-tauri/capabilities/default.json"
+          if bash examples/generate-wrapper.sh invalid --out "$out"; then exit 1; fi

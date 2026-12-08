@@ -28,8 +28,8 @@ The generator is the shared starting point for the maintainer's Linux desktop wr
 Generate a disposable example locally (review generated files before building or publishing):
 
 ```bash
-bash generate.sh --name ChatGPT --slug chatgpt-webapp --url https://chatgpt.com/ --paste --out ./dist
-bash generate.sh --name Doubao --slug doubao --url https://www.doubao.com/chat/ --paste --out ./dist
+bash examples/generate-wrapper.sh chatgpt --out ./dist
+bash examples/generate-wrapper.sh doubao --out ./dist
 ```
 
 These are generator examples, not in-place replacements for the existing release repositories. Do not regenerate over a checked-out application, replace its icons or publish its AUR package automatically. The `--paste` option grants the configured HTTPS origin access to the clipboard-image IPC bridge; enable it only for trusted sites.

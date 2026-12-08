@@ -16,6 +16,24 @@ bash generate.sh --name MyTool --url https://example.com --out ./dist
 
 An existing output directory is preserved by default; `--force` explicitly deletes and regenerates it. Inspect all generated packaging and workflow files before running them. `--paste` grants the selected HTTPS site a native clipboard-image IPC command; only enable it for sites you trust. A generated project is not automatically a verified or published AUR package.
 
+## Maintained desktop wrappers
+
+The generator is the shared starting point for the maintainer's Linux desktop wrappers. Fix reusable WebKitGTK, clipboard, icon, packaging and release behavior in this repository first; review and port applicable changes to each downstream project without changing its established package name, signing identity or release URLs.
+
+| Project | Existing package | Source and releases |
+| --- | --- | --- |
+| ChatGPT Webapp | `chatgpt-webapp-desktop-bin` | [gonwe/chatgpt-webapp](https://github.com/gonwe/chatgpt-webapp) |
+| Doubao Desktop | `doubao-desktop-bin` | [gonwe/doubao-desktop](https://github.com/gonwe/doubao-desktop) |
+
+Generate a disposable example locally (review generated files before building or publishing):
+
+```bash
+bash generate.sh --name ChatGPT --slug chatgpt-webapp --url https://chatgpt.com/ --paste --out ./dist
+bash generate.sh --name Doubao --slug doubao --url https://www.doubao.com/chat/ --paste --out ./dist
+```
+
+These are generator examples, not in-place replacements for the existing release repositories. Do not regenerate over a checked-out application, replace its icons or publish its AUR package automatically. The `--paste` option grants the configured HTTPS origin access to the clipboard-image IPC bridge; enable it only for trusted sites.
+
 ## 简体中文
 
 给定一个网站 URL，一键生成 **Tauri 桌面封装 + AUR 包配置** 的完整项目。
@@ -156,3 +174,7 @@ MIT。生成的封装项目请自行配置 License 与 Disclaimer（模板已内
 ### 安全与维护
 
 输出目录已存在时默认拒绝覆盖；仅在明确确认后使用 `--force`。`--paste` 仅允许 HTTPS 页面，忽略合成粘贴事件，但受信任站点仍可调用原生剪贴板 IPC。生成的包、工作流及许可证声明需要在发布前逐项审核。
+
+### 下游桌面应用维护
+
+生成器作为共用工程模板维护；豆包与 ChatGPT 保留原公开仓库、AUR 包名和发布地址。共性问题先在模板中修复，再审查并移植至下游，避免重复开发。示例生成命令不等于现有软件的完整构建验收，禁止直接覆盖现有项目或自动发布。

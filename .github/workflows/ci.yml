@@ -1,0 +1,43 @@
+name: Scaffold smoke test
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install Pillow
+      - name: Validate shell and Python
+        run: |
+          bash -n generate.sh
+          python -m py_compile icons.py
+      - name: Generate sample and verify files
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$(mktemp -d)"
+          trap 'rm -rf -- "$out"' EXIT
+          bash generate.sh --name Sample --url https://example.com --out "$out"
+          test -f "$out/sample/PKGBUILD"
+          test -f "$out/sample/src-tauri/src/main.rs"
+          python -m json.tool "$out/sample/src-tauri/tauri.conf.json" >/dev/null
+          python -m json.tool "$out/sample/src-tauri/capabilities/default.json" >/dev/null
+          python -c 'import sys,tomllib; tomllib.load(open(sys.argv[1], "rb"))' "$out/sample/src-tauri/Cargo.toml"
+          touch "$out/sample/preserve-me"
+          if bash generate.sh --name Sample --url https://example.com --out "$out"; then exit 1; fi
+          test -f "$out/sample/preserve-me"
+          bash generate.sh --name Sample --url https://example.com --out "$out" --force --paste
+          test ! -e "$out/sample/preserve-me"
+          if bash generate.sh --name Sample --url http://example.com --paste --out "$out"; then exit 1; fi
+          if bash generate.sh --name; then exit 1; fi
+          if bash generate.sh --name Sample --url https://example.com --slug '!!!' --out "$out"; then exit 1; fi

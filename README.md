@@ -1,4 +1,20 @@
-# tauri-aur-scaffold
+# Tauri AUR Scaffold
+
+[English](#tauri-aur-scaffold) | [简体中文](#简体中文)
+
+Generate a Linux desktop wrapper from a website URL, with Tauri configuration, icons, AUR packaging metadata and a GitHub Actions release template.
+
+## Quick start
+
+Requirements: Bash, Git, Python 3 and Pillow (`python3 -m pip install Pillow` in a virtual environment, or `python-pillow` on Arch Linux). Rust, Tauri CLI and WebKitGTK development libraries are needed to compile the generated application.
+
+```bash
+bash generate.sh --name MyTool --url https://example.com --out ./dist
+```
+
+An existing output directory is preserved by default; `--force` explicitly deletes and regenerates it. Inspect all generated packaging and workflow files before running them. `--paste` grants the selected HTTPS site a native clipboard-image IPC command; only enable it for sites you trust. A generated project is not automatically a verified or published AUR package.
+
+## 简体中文
 
 给定一个网站 URL，一键生成 **Tauri 桌面封装 + AUR 包配置** 的完整项目。
 
@@ -134,3 +150,7 @@ git add -A && git commit -m "v0.1.0" && git push
 ## License
 
 MIT。生成的封装项目请自行配置 License 与 Disclaimer（模板已内置非官方声明）。
+
+### 安全与维护
+
+输出目录已存在时默认拒绝覆盖；仅在明确确认后使用 `--force`。`--paste` 仅允许 HTTPS 页面，忽略合成粘贴事件，但受信任站点仍可调用原生剪贴板 IPC。生成的包、工作流及许可证声明需要在发布前逐项审核。

@@ -16,6 +16,7 @@
 #   --slug STR         pkgname/目录名 slug（默认由 --name 转换；中文名需手动指定）
 #   --version VER      初始版本号（默认 0.1.0）
 #   --out DIR          输出目录（默认 ./dist）
+#   --force            允许清空并重建已存在的输出目录
 #   --help             显示帮助
 #
 # 示例:
@@ -39,6 +40,7 @@ ENABLE_PASTE=0
 HIDE_TEXT=""
 MAINTAINER="$(git config user.name 2>/dev/null || true) <$(git config user.email 2>/dev/null || true)>"
 OUT_DIR="./dist"
+FORCE=0
 SLUG_ARG=""
 VERSION="0.1.0"
 
@@ -49,6 +51,12 @@ usage() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --name|--url|--icon|--hide-text|--maintainer|--slug|--version|--out)
+            if [[ $# -lt 2 || "$2" == --* ]]; then
+                echo "缺少参数值: $1" >&2; exit 2
+            fi ;;
+    esac
+    case "$1" in
         --name) NAME="$2"; shift 2 ;;
         --url) URL="$2"; shift 2 ;;
         --icon) ICON="$2"; shift 2 ;;
@@ -58,20 +66,24 @@ while [[ $# -gt 0 ]]; do
         --slug) SLUG_ARG="$2"; shift 2 ;;
         --version) VERSION="$2"; shift 2 ;;
         --out) OUT_DIR="$2"; shift 2 ;;
+        --force) FORCE=1; shift ;;
         --help|-h) usage ;;
-        *) echo "未知参数: $1"; usage ;;
+        *) echo "未知参数: $1" >&2; exit 2 ;;
     esac
 done
 
 if [[ -z "$NAME" || -z "$URL" ]]; then
     echo "错误: --name 和 --url 必填"
-    usage
+    exit 2
 fi
 
 # ---- 参数校验 ----
 if [[ ! "$URL" =~ ^https?://[^/[:space:]]+ ]]; then
     echo "错误: --url 必须是 http(s) URL: $URL"
     exit 1
+fi
+if [[ "$ENABLE_PASTE" == 1 && "$URL" != https://* ]]; then
+    echo "错误: --paste 仅允许 HTTPS 页面" >&2; exit 2
 fi
 if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
     echo "错误: --version 必须是 semver 格式（如 0.1.0）: $VERSION"
@@ -89,6 +101,9 @@ clean_slug() {
 }
 if [[ -n "$SLUG_ARG" ]]; then
     SLUG="$(clean_slug "$SLUG_ARG")"
+    if [[ -z "$SLUG" ]]; then
+        echo "错误: --slug 无法生成合法名称" >&2; exit 2
+    fi
 else
     SLUG="$(clean_slug "$NAME")"
     if [[ -z "$SLUG" ]]; then
@@ -113,10 +128,16 @@ echo "    domain:    ${DOMAIN}"
 TEMPLATE_DIR="$(cd "$(dirname "$0")" && pwd)/templates"
 OUT="${OUT_DIR}/${SLUG}"
 
-# 幂等: 已存在则清空重建（避免残留旧版本文件）
-if [[ -d "$OUT" ]]; then
-    echo "警告: $OUT 已存在，正在清空重建"
-    rm -rf "$OUT"
+# Never follow a symlink or silently destroy an existing project.
+if [[ -L "$OUT" ]]; then
+    echo "错误: 输出目录是符号链接: $OUT" >&2; exit 2
+fi
+if [[ -e "$OUT" ]]; then
+    if [[ "$FORCE" != 1 || ! -d "$OUT" ]]; then
+        echo "错误: 输出目录已存在: $OUT（确认后使用 --force）" >&2; exit 2
+    fi
+    echo "警告: --force 已指定，清空旧输出: $OUT"
+    rm -rf -- "$OUT"
 fi
 mkdir -p "$OUT"/src-tauri/{src,capabilities,icons}
 
@@ -276,6 +297,7 @@ PASTE_LISTENER = '''        // --- Image paste workaround for WebKitGTK ---
             }
 
             document.addEventListener('paste', function(e) {
+                if (!e.isTrusted) return;
                 // If the event already carries an image, leave it alone.
                 var items = e.clipboardData && e.clipboardData.items;
                 if (items) {
@@ -350,7 +372,8 @@ if [[ -n "$ICON" && "$ICON" != "auto" ]]; then
     ICON_SRC="$ICON"
 elif [[ "$ICON" == "auto" ]]; then
     echo "==> 尝试从 ${DOMAIN} 抓取 favicon..."
-    FAVICON="/tmp/tauri-scaffold-favicon-${SLUG}.png"
+    FAVICON="$(mktemp)"
+    trap 'rm -f -- "$FAVICON"' EXIT
     # 带 UA 的通用抓取: 解析页面 <link rel=icon> → 回退标准路径 → Google 服务
     # 注意: python 退出码非 0 时 set -e 会终止脚本，必须用 if 包裹
     if python3 - "$URL" "$DOMAIN" "$FAVICON" << 'PYEOF'
@@ -413,7 +436,7 @@ fi
 if [[ -n "$ICON_SRC" ]]; then
     python3 "$TEMPLATE_DIR/../icons.py" --icon "$ICON_SRC" --out "$OUT/src-tauri/icons"
 else
-    python3 "$TEMPLATE_DIR/../icons.py" --letter "$(echo "$NAME" | head -c1)" --out "$OUT/src-tauri/icons"
+    python3 "$TEMPLATE_DIR/../icons.py" --letter "$(python3 -c 'import sys; print(sys.argv[1][0])' "$NAME")" --out "$OUT/src-tauri/icons"
 fi
 
 # ---- 8. wrapper 脚本（Wayland 兼容 + 字体优化） ----

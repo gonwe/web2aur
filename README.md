@@ -1,10 +1,10 @@
 <div align="center">
 
-# Tauri AUR Scaffold
+# web2aur
 
 **给定任意网站 URL，一键生成 Tauri v2 Linux 桌面封装、多尺寸图标、Arch Linux AUR 包与 GitHub Actions 发布流水线**
 
-[![CI](https://github.com/gonwe/tauri-aur-scaffold/actions/workflows/ci.yml/badge.svg)](https://github.com/gonwe/tauri-aur-scaffold/actions)
+[![CI](https://github.com/gonwe/web2aur/actions/workflows/ci.yml/badge.svg)](https://github.com/gonwe/web2aur/actions)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?logo=tauri&logoColor=black)](https://tauri.app/)
 [![Arch Linux AUR](https://img.shields.io/badge/Arch%20Linux-AUR-1793D1?logo=archlinux&logoColor=white)](#发布流程)
 [![Tests](https://img.shields.io/badge/Tests-38%20Checks-00B578)](#测试)
@@ -16,10 +16,10 @@
 
 ---
 
-## 为什么做 Tauri AUR Scaffold？
+## 为什么做 web2aur？
 
-在维护 [doubao-desktop](https://github.com/gonwe/doubao-desktop) 与 [chatgpt-webapp](https://github.com/gonwe/chatgpt-webapp) 过程中，Linux WebKitGTK + Wayland + Tauri v2 + AUR 打包存在大量重复坑点。  
-**Tauri AUR Scaffold** 将所有实测通过的工程修复固化为一套可复用脚手架，一行命令即可生成完整项目：
+在维护 [doubao-desktop](https://github.com/gonwe/doubao-desktop) 与 [chatgpt-desktop](https://github.com/gonwe/chatgpt-desktop) 过程中，Linux WebKitGTK + Wayland + Tauri v2 + AUR 打包存在大量重复坑点。  
+**web2aur** 将所有实测通过的工程修复固化为一套可复用脚手架，一行命令即可生成完整项目：
 
 | 常见坑点 | 内置修复方案 |
 | :--- | :--- |
@@ -42,8 +42,8 @@
 ### 生成示例
 
 ```bash
-git clone https://github.com/gonwe/tauri-aur-scaffold.git
-cd tauri-aur-scaffold
+git clone https://github.com/gonwe/web2aur.git
+cd web2aur
 
 # 简单封装任意网站
 bash generate.sh --name MyTool --url https://example.com --out ./dist
@@ -127,7 +127,7 @@ cargo tauri build --bundles deb
 | 下游项目 | AUR 包名 | 仓库地址 |
 | :--- | :--- | :--- |
 | **Doubao Desktop** | `doubao-desktop-bin` | [gonwe/doubao-desktop](https://github.com/gonwe/doubao-desktop) |
-| **ChatGPT Webapp** | `chatgpt-webapp-desktop-bin` | [gonwe/chatgpt-webapp](https://github.com/gonwe/chatgpt-webapp) |
+| **ChatGPT Desktop** | `chatgpt-webapp-desktop-bin` | [gonwe/chatgpt-desktop](https://github.com/gonwe/chatgpt-desktop) |
 
 运行内置 38 项集成测试（参数校验、生成结构、`--paste` 注入与 CI 模板检查）：
 

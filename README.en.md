@@ -1,10 +1,10 @@
 <div align="center">
 
-# Tauri AUR Scaffold
+# web2aur
 
 **Generate a Tauri v2 Linux desktop wrapper, multi-size icons, Arch Linux AUR packaging, and a GitHub Actions release pipeline from any website URL.**
 
-[![CI](https://github.com/gonwe/tauri-aur-scaffold/actions/workflows/ci.yml/badge.svg)](https://github.com/gonwe/tauri-aur-scaffold/actions)
+[![CI](https://github.com/gonwe/web2aur/actions/workflows/ci.yml/badge.svg)](https://github.com/gonwe/web2aur/actions)
 [![Tauri v2](https://img.shields.io/badge/Tauri-v2-FFC131?logo=tauri&logoColor=black)](https://tauri.app/)
 [![Arch Linux AUR](https://img.shields.io/badge/Arch%20Linux-AUR-1793D1?logo=archlinux&logoColor=white)](#release-workflow)
 [![Tests](https://img.shields.io/badge/Tests-38%20Checks-00B578)](#testing)
@@ -18,7 +18,7 @@
 
 ## Overview
 
-**Tauri AUR Scaffold** codifies hard-won Linux WebKitGTK, Wayland, Tauri v2, and AUR packaging fixes discovered while maintaining [doubao-desktop](https://github.com/gonwe/doubao-desktop) and [chatgpt-webapp](https://github.com/gonwe/chatgpt-webapp):
+**web2aur** codifies hard-won Linux WebKitGTK, Wayland, Tauri v2, and AUR packaging fixes discovered while maintaining [doubao-desktop](https://github.com/gonwe/doubao-desktop) and [chatgpt-desktop](https://github.com/gonwe/chatgpt-desktop):
 
 - **Tauri v2 remote-origin ACL permissions** generated cleanly via `AppManifest::commands()` + scoped capabilities.
 - **Safe `initialization_script` injection** handling null `document.head` at document-start.
@@ -33,8 +33,8 @@
 Requirements: `bash`, `git`, `python3`, and `Pillow` (`python-pillow` on Arch Linux). Building the generated app requires Rust, `cargo-tauri`, and WebKitGTK 4.1 development libraries.
 
 ```bash
-git clone https://github.com/gonwe/tauri-aur-scaffold.git
-cd tauri-aur-scaffold
+git clone https://github.com/gonwe/web2aur.git
+cd web2aur
 
 bash generate.sh --name MyTool --url https://example.com --out ./dist
 
@@ -52,7 +52,7 @@ Existing output directories are preserved by default; pass `--force` explicitly 
 | Project | AUR Package | Repository |
 | :--- | :--- | :--- |
 | **Doubao Desktop** | `doubao-desktop-bin` | [gonwe/doubao-desktop](https://github.com/gonwe/doubao-desktop) |
-| **ChatGPT Webapp** | `chatgpt-webapp-desktop-bin` | [gonwe/chatgpt-webapp](https://github.com/gonwe/chatgpt-webapp) |
+| **ChatGPT Desktop** | `chatgpt-webapp-desktop-bin` | [gonwe/chatgpt-desktop](https://github.com/gonwe/chatgpt-desktop) |
 
 Disposable example scripts are included under `examples/generate-wrapper.sh`.
 
